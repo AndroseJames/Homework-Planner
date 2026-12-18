@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Homework Planner</title>
+<meta name="claude:search" content="A homework and assignment planner. Add tasks with subject and due date, tick them off when done, and filter between all, pending, due soon and completed. Overdue work is flagged in red.">
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1d2433;--mut:#6b7488;--line:#e3e6ef;--acc:#4f46e5;--acc2:#eef0ff;--ok:#16a34a;--warn:#d97706;--bad:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#0f121a;--card:#181c27;--ink:#e8ebf4;--mut:#98a1b8;--line:#2a3042;--acc:#8b87ff;--acc2:#23284a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:22px 16px 48px}
+header{margin-bottom:16px}.tag{display:inline-block;font-size:12px;font-weight:600;color:var(--acc);background:var(--acc2);padding:3px 10px;border-radius:99px}
+h1{margin:8px 0 2px;font-size:26px}header p{margin:0;color:var(--mut)}h2{font-size:16px;margin:0 0 10px}h3{margin:0 0 6px;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.scroll{overflow-x:auto}.muted{color:var(--mut);font-size:13px}.right{margin-left:auto}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:-1px}
+textarea{width:100%;min-height:90px}
+.btn{font:inherit;font-weight:600;cursor:pointer;border:0;border-radius:8px;padding:7px 14px;background:var(--acc);color:#fff}
+.btn:hover{filter:brightness(1.1)}.btn.sec{background:var(--acc2);color:var(--acc)}.btn.danger{background:transparent;color:var(--bad);padding:4px 8px}
+.btn.sm{padding:3px 9px;font-size:13px}
+table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--acc2);color:var(--acc)}
+.pill.ok{background:#16a34a22;color:var(--ok)}.pill.warn{background:#d9770622;color:var(--warn)}.pill.bad{background:#dc262622;color:var(--bad)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}.stat b{display:block;font-size:24px}.stat span{font-size:12px;color:var(--mut)}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--acc2);color:var(--acc);border-radius:99px;padding:2px 10px;font-size:13px;margin:2px}
+.chip button{border:0;background:none;color:inherit;cursor:pointer;padding:0;font-size:14px}
+.empty{color:var(--mut);padding:18px;text-align:center}
+.done b{text-decoration:line-through;color:var(--mut)}input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}</style></head><body>
+<main><header><span class="tag">August collection &middot; Class widget</span><h1>Homework Planner</h1><p>Log assignments by subject and due date and tick them off.</p></header><div id="app"></div></main>
+<script>
+const KEY='homework-planner';
+
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const S={get(d){try{const v=localStorage.getItem(KEY);return v?JSON.parse(v):d}catch(e){return d}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch(e){}},clear(){try{localStorage.removeItem(KEY)}catch(e){}}};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const uid=()=>Math.random().toString(36).slice(2,9);
+const daysBetween=(a,b)=>Math.round((new Date(b+'T00:00')-new Date(a+'T00:00'))/864e5);
+const addDays=(s,n)=>{const d=new Date(s+'T00:00');d.setDate(d.getDate()+n);return ymd(d)};
+const fmt=s=>s?new Date(s+'T00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'';
+const inr=n=>'₹'+Number(n).toLocaleString('en-IN');
+function on(ev,sel,fn){document.addEventListener(ev,e=>{const t=e.target.closest(sel);if(t)fn(t,e)})}
+
+
+const d0=today();
+let st=S.get(null)||[['Maths','Exercise 7.2, Q1–10',1,false],['Science','Draw and label the human heart',3,false],['English','Essay: My favourite festival',5,false],['Hindi','Chapter 4 questions',-1,false],['Social','Map work – rivers of India',-3,true]].map(([s,t,d,x])=>({id:uid(),s,t,d:addDays(d0,d),x}));
+let fl='all';
+const save=()=>{S.set(st);render()};
+function render(){
+ const L=st.filter(h=>fl=='all'||(fl=='pending'&&!h.x)||(fl=='soon'&&!h.x&&daysBetween(d0,h.d)<=2)||(fl=='done'&&h.x)).sort((a,b)=>a.x-b.x||a.d.localeCompare(b.d));
+ const pend=st.filter(h=>!h.x).length;
+ $('#app').innerHTML=`<div class="stats"><div class="stat"><b>${pend}</b><span>Pending</span></div><div class="stat"><b style="color:var(--bad)">${st.filter(h=>!h.x&&h.d<d0).length}</b><span>Overdue</span></div><div class="stat"><b>${st.length-pend}</b><span>Completed</span></div></div>
+ <form class="card row" id="f"><input id="s" placeholder="Subject" required style="width:130px"><input id="t" placeholder="Task" required style="flex:1;min-width:160px"><input id="d" type="date" required value="${addDays(d0,2)}"><button class="btn">Add</button></form>
+ <div class="card"><div class="row" style="margin-bottom:8px">${[['all','All'],['pending','Pending'],['soon','Due soon'],['done','Done']].map(([k,v])=>`<button class="btn sm ${fl==k?'':'sec'}" data-fl="${k}">${v}</button>`).join('')}</div>${L.map(h=>{const n=daysBetween(d0,h.d);return `<div class="row ${h.x?'done':''}" style="padding:9px 0;border-bottom:1px solid var(--line)"><input type="checkbox" data-id="${h.id}" ${h.x?'checked':''}><div><b>${esc(h.t)}</b><div class="muted">${esc(h.s)}</div></div><span class="pill right ${h.x?'ok':n<0?'bad':n<=2?'warn':''}">${h.x?'Done':n<0?'Overdue '+(-n)+'d':n==0?'Due today':'Due '+fmt(h.d)}</span><button class="btn danger" data-rm="${h.id}">&times;</button></div>`}).join('')||'<div class="empty">Nothing here.</div>'}</div>`;
+}
+on('submit','#f',(f,e)=>{e.preventDefault();st.push({id:uid(),s:$('#s').value.trim(),t:$('#t').value.trim(),d:$('#d').value,x:false});save()});
+on('change','input[type=checkbox]',c=>{st.find(h=>h.id==c.dataset.id).x=c.checked;save()});
+on('click','[data-rm]',b=>{st=st.filter(h=>h.id!=b.dataset.rm);save()});
+on('click','[data-fl]',b=>{fl=b.dataset.fl;render()});
+render();
+
+</script></body></html>
